@@ -1,10 +1,17 @@
 # JANAJ Bodega — Estado actual
 
-_Última actualización: 4 de diciembre de 2026 · versión `janaj-v1.4.5`_
+_Última actualización: 4 de diciembre de 2026 · versión `janaj-v1.4.6`_
 
 ## Historial
 
 _Lo más reciente arriba. Cada entrada: fecha · versión · título, y debajo lo que se hizo._
+
+### 4 dic 2026 · v1.4.6 · Deuda inicial al crear un cliente de fiado
+- Fiado → "Nuevo cliente" pregunta **"¿Debe algo ahora?"** (No / Sí, tiene deuda). Por defecto: No.
+- Con "Sí": monto en $ o Bs (se guarda en $ a la tasa de hoy, con vista previa de la conversión) y concepto (por defecto "Deuda anterior"). Si se marca "Sí" sin monto, avisa y no guarda.
+- El cliente y su deuda se guardan en la misma transacción, así que se sincronizan juntos. La deuda queda como un movimiento "cargo" normal, igual que "Apuntar deuda".
+- Al editar un cliente existente no aparece la pregunta (para eso sigue "Apuntar deuda").
+- Probado en navegador con dos equipos: cliente con 500 Bs a tasa 40 → debe $12,50; cliente sin deuda → "Al día"; ambos llegan al otro equipo con su saldo.
 
 ### 4 dic 2026 · v1.4.5 · Botón "Sincronizar cambios" de resguardo
 - Confirmado con el dueño en v1.4.4: un producto nuevo creado en el móvil aparece en el ordenador y el carrito en vivo funciona.

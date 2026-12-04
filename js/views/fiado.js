@@ -56,16 +56,59 @@ function editCustomer(c = null) {
       title: c ? 'Editar cliente' : 'Nuevo cliente',
       body: `<label class="field"><span>Nombre *</span><input class="input" id="cn" value="${esc(c ? c.name : '')}"></label>
         <label class="field"><span>Teléfono</span><input class="input" id="cp" inputmode="tel" value="${esc(c ? c.phone || '' : '')}"></label>
-        <label class="field"><span>Nota</span><input class="input" id="cnote" value="${esc(c ? c.note || '' : '')}" placeholder="Ej.: vecino del 3er piso"></label>`,
+        <label class="field"><span>Nota</span><input class="input" id="cnote" value="${esc(c ? c.note || '' : '')}" placeholder="Ej.: vecino del 3er piso"></label>
+        ${c ? '' : `<div class="field"><span>¿Debe algo ahora?</span>
+          <div class="seg"><button type="button" class="btn sel" data-debt="no">No</button><button type="button" class="btn" data-debt="si">Sí, tiene deuda</button></div></div>
+        <div id="debtBox" class="hidden">
+          <div class="row gap">
+            <label class="field"><span>Monto</span><input class="input lg" id="da" inputmode="decimal" placeholder="0,00"></label>
+            <label class="field"><span>Moneda</span><select class="input" id="dcur"><option value="USD">Dólares ($)</option><option value="VES">Bolívares (Bs)</option></select></label>
+          </div>
+          <p class="small" id="dprev"></p>
+          <label class="field"><span>Concepto</span><input class="input" id="dnote" value="Deuda anterior" placeholder="Ej.: deuda de la libreta"></label>
+        </div>`}`,
       actions: [{ label: 'Cancelar', cls: 'ghost' }, { label: 'Guardar', cls: 'primary', onClick: async close => {
         const name = $('#cn', m.body).value.trim();
         if (!name) return toast('Falta el nombre', 'bad');
         const obj = { ...(c || { createdAt: Date.now() }), name, phone: $('#cp', m.body).value.trim(), note: $('#cnote', m.body).value.trim() };
-        obj.id = await db.put('customers', obj);
+        const debt = !c && hasDebt ? debtUsd() : 0;
+        if (!c && hasDebt) {
+          if (debt === null) return toast('Para apuntar en bolívares primero configura la tasa', 'bad');
+          if (!(debt > 0)) return toast('Escribe cuánto debe', 'bad');
+        }
+        // Cliente y deuda en la misma operación: se guardan (y se sincronizan) juntos.
+        await db.run(['customers', 'ledger'], 'readwrite', async t => {
+          await db.P(t.objectStore('customers').put(obj));
+          if (debt > 0) await db.P(t.objectStore('ledger').put({ customerId: obj.id, ts: Date.now(), day: dayKey(), type: 'cargo', usd: debt, note: $('#dnote', m.body).value.trim() || 'Deuda anterior' }));
+        });
         saved = obj; close(); draw();
+        if (debt > 0) toast(`Cliente guardado con deuda de ${fmtUsd(debt)}`, 'ok');
       } }],
       onClose: () => resolve(saved),
     });
+    // Deuda inicial (solo al crear): el monto se puede escribir en $ o Bs y se guarda en $.
+    let hasDebt = false;
+    const da = $('#da', m.body), dcur = $('#dcur', m.body);
+    const debtUsd = () => {
+      const a = parseNum(da.value);
+      if (!(a > 0)) return 0;
+      if (dcur.value === 'USD') return r2(a);
+      const rate = activeRate();
+      return rate ? r2(a / rate) : null;
+    };
+    const prev = () => {
+      const a = parseNum(da.value), u = debtUsd(), rate = activeRate();
+      $('#dprev', m.body).innerHTML = !(a > 0) ? '' : u === null ? '<span class="bad">No hay tasa configurada para convertir a dólares.</span>'
+        : dcur.value === 'VES' ? `Se apuntan <b>${fmtUsd(u)}</b> a la tasa de hoy (${fmtNum(rate)}).` : rate ? `Equivale a ${fmtBs(u * rate)} hoy.` : '';
+    };
+    m.body.querySelectorAll('[data-debt]').forEach(b => b.addEventListener('click', () => {
+      hasDebt = b.dataset.debt === 'si';
+      m.body.querySelectorAll('[data-debt]').forEach(x => x.classList.toggle('sel', x === b));
+      $('#debtBox', m.body).classList.toggle('hidden', !hasDebt);
+      if (hasDebt) da.focus();
+    }));
+    da && da.addEventListener('input', prev);
+    dcur && dcur.addEventListener('change', prev);
   });
 }
 
