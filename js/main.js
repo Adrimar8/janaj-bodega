@@ -78,6 +78,13 @@ async function renderBanner() {
   $('#banner').innerHTML = stale ? `<div class="banner">Hace más de una semana que no haces copia de seguridad. <a href="#ajustes">Hacer copia</a></div>` : '';
 }
 
+// Se anota la versión con la que arranca la página antes de que el service worker pueda instalar otra:
+// la caché que hay ahora es la que sirvió este código.
+if (window.caches) caches.keys().then(k => {
+  const v = k.filter(x => x.startsWith('janaj-v')).pop();
+  state.appVersion = v ? v.replace('janaj-v', '') : null;
+}).catch(() => {});
+
 async function boot() {
   try {
     await loadAll();

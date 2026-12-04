@@ -39,6 +39,7 @@ export const state = {
   byBarcode: new Map(),
   cart: [],
   deviceId: null,
+  appVersion: null, // versión del código en uso (main.js la lee de la caché al arrancar)
 };
 
 export function applySettings(saved = {}) {

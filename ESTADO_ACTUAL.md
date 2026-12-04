@@ -1,6 +1,60 @@
 # JANAJ Bodega — Estado actual
 
-_Última actualización: 24 de noviembre de 2026 · versión `janaj-v1.4.1`_
+_Última actualización: 4 de diciembre de 2026 · versión `janaj-v1.4.2`_
+
+## Historial
+
+_Lo más reciente arriba. Cada entrada: fecha · versión · título, y debajo lo que se hizo._
+
+### 4 dic 2026 · v1.4.2 · Correcciones del estado del carrito en vivo
+Revisión de la v1.4.1.
+- Si un envío fallaba y el siguiente salía bien, quedaba "Error:" en rojo sin mensaje. Ahora vuelve a "conectado".
+- Sin internet ponía "conectado" porque Firestore respondía desde su copia local. Ahora se mira `fromCache` (con `includeMetadataChanges`) y sale "sin conexión · cada equipo usa su propio carrito". Como esa opción hace que el mismo carrito llegue dos veces, se aplica solo una vez (se compara su `at`).
+- Si la escucha del carrito se caía (Firestore la cierra tras un error), no volvía hasta recargar. Ahora se reabre a los 30 s, al volver internet o tras un envío correcto.
+- Al cerrar sesión se borra el estado del carrito (antes quedaban las horas de la sesión anterior).
+- "Acerca de" muestra la versión con la que arrancó la app (`state.appVersion`, anotada en `main.js` al arrancar) y avisa si ya se descargó otra que se aplicará al volver a abrir.
+- Probado con un remoto simulado en Node (11 casos). Falta probarlo con Firebase real en el ordenador y el móvil.
+
+### 24 nov 2026 · v1.4.1 · Estado del carrito en vivo (`3bc8f3a`)
+- Ajustes → Sincronización muestra si el carrito en vivo está conectado o tiene un error, y la hora del último envío y de la última recepción. Antes los errores del carrito se perdían sin avisar.
+- "Acerca de" muestra la versión real (antes ponía "1.1" fijo) y ya no dice que los datos no salen del equipo.
+
+### 24 nov 2026 · v1.4.0 · Carrito compartido en vivo (`86d70c3`)
+- El carrito de Vender se sincroniza al momento entre equipos (documento `shops/{uid}/docs/live~cart`, fuera de la cola `outbox`; gana el último cambio). Sirve para escanear con el móvil y cobrar en el ordenador.
+- Solo funciona con internet; sin conexión cada equipo sigue con su carrito.
+
+### 24 nov 2026 · v1.3.1 · Entrada de mercancía en $ o Bs y por paquete (`511d807`)
+- Montos en $ o Bs (se guardan en $). Cada línea se puede comprar por unidad o por paquete ("trae N unds"); al stock entran las unidades sueltas y se guarda el costo por unidad.
+- Sincronización probada entre ordenador y móvil: funciona.
+
+### 24 nov 2026 · v1.3.0 · Icono para Android y precios en $ o Bs (`48b35df`)
+- Icono "maskable" con margen (`icons/icon-maskable-*.png`) para que no se corte en el círculo de Android.
+- Ficha de producto: precio y costo se pueden escribir en $ o Bs (se guardan en $ a la tasa actual). El costo puede ser por unidad o por paquete/caja/oferta indicando cuántas unidades trae; se guarda el costo por unidad y `packQty`.
+
+### 21 nov 2026 · v1.2.0 · Importar desde Excel (`c00cb21`, `48d4f2c`)
+Inventario → "Importar Excel".
+- Lee CSV con `;`, `,` o tabulador, en UTF-8 o ANSI (Windows-1252). Las cabeceras se reconocen con o sin tildes.
+- Si el producto ya existe (mismo código o, si no tiene código, mismo nombre) se actualiza; si no, se crea. Las celdas vacías no borran nada.
+- Antes de guardar enseña cuántos productos se crean, cuántos se actualizan y qué filas tienen errores (sin precio, fecha imposible, código estropeado por Excel `7,59E+12`, repetidos). Las filas con error se saltan.
+- Incluye plantilla descargable y exportación de los productos actuales, para editarlos en Excel y volver a importarlos.
+
+### 21 nov 2026 · Firebase verificado
+- Correo/contraseña habilitado, Firestore creado (vacío) con las reglas del README y `adrimar8.github.io` en dominios autorizados.
+
+### 21 nov 2026 · Seguridad de la clave de API
+En Google Cloud Console, sin cambios en el código.
+- Restricción de aplicaciones → Sitios web: `https://adrimar8.github.io/*`, `http://localhost/*`, `https://janaj-27925.firebaseapp.com/*`.
+- Restricción de API: solo Identity Toolkit API, Token Service API y Cloud Firestore API (antes tenía 25).
+- Comprobado con `curl`: sin Referer → 403 `ACCESS_DENIED`; Referer ajeno → 403 `API_KEY_HTTP_REFERRER_BLOCKED`; Referer de GitHub Pages → la clave pasa.
+
+### 20 nov 2026 · Proyecto Firebase (`f283eef`)
+- Creado el proyecto `janaj-27925` y puesta su configuración en `js/firebase-config.js`.
+
+### 20 nov 2026 · Sincronización ordenador ↔ móvil (`672a3fb`)
+- Cola `outbox`, fusión de cambios, stock por movimientos y pantalla de sincronización en Ajustes.
+
+### 20 nov 2026 · v1 · Primera versión (`07fb30e`)
+- TPV, inventario, tasas, fiado, caja, reportes y ajustes. PWA offline publicada en GitHub Pages.
 
 ## Qué es
 
@@ -77,32 +131,11 @@ js/views/*.js          vender, inventario, tasas, fiado, caja, reportes, ajustes
 js/views/import.js     importar/exportar productos en CSV (Excel)
 ```
 
-## Qué se ha hecho
-
-1. **20 nov 2026 · v1** (`07fb30e`): TPV, inventario, tasas, fiado, caja, reportes y ajustes. PWA offline publicada en GitHub Pages.
-2. **20 nov 2026 · sincronización** (`672a3fb`): cola `outbox`, fusión de cambios, stock por movimientos y pantalla de sincronización en Ajustes.
-3. **20 nov 2026 · Firebase** (`f283eef`): creado el proyecto `janaj-27925` y puesta su configuración en `js/firebase-config.js`.
-4. **21 nov 2026 · seguridad de la clave de API** (Google Cloud Console, sin cambios en el código):
-   - Restricción de aplicaciones → Sitios web: `https://adrimar8.github.io/*`, `http://localhost/*`, `https://janaj-27925.firebaseapp.com/*`.
-   - Restricción de API: solo Identity Toolkit API, Token Service API y Cloud Firestore API (antes tenía 25).
-   - Comprobado con `curl`: sin Referer → 403 `ACCESS_DENIED`; Referer ajeno → 403 `API_KEY_HTTP_REFERRER_BLOCKED`; Referer de GitHub Pages → la clave pasa.
-5. **21 nov 2026 · Firebase verificado**: correo/contraseña habilitado, Firestore creado (vacío) con las reglas del README y `adrimar8.github.io` en dominios autorizados.
-6. **21 nov 2026 · v1.2.0 · importar desde Excel**: Inventario → "Importar Excel".
-   - Lee CSV con `;`, `,` o tabulador, en UTF-8 o ANSI (Windows-1252). Las cabeceras se reconocen con o sin tildes.
-   - Si el producto ya existe (mismo código o, si no tiene código, mismo nombre) se actualiza; si no, se crea. Las celdas vacías no borran nada.
-   - Antes de guardar enseña cuántos productos se crean, cuántos se actualizan y qué filas tienen errores (sin precio, fecha imposible, código estropeado por Excel `7,59E+12`, repetidos). Las filas con error se saltan.
-   - Incluye plantilla descargable y exportación de los productos actuales, para editarlos en Excel y volver a importarlos.
-7. **24 nov 2026 · v1.3.0**:
-   - Icono "maskable" con margen (`icons/icon-maskable-*.png`) para que no se corte en el círculo de Android.
-   - Ficha de producto: precio y costo se pueden escribir en $ o Bs (se guardan en $ a la tasa actual). El costo puede ser por unidad o por paquete/caja/oferta indicando cuántas unidades trae; se guarda el costo por unidad y `packQty`.
-8. **24 nov 2026 · v1.3.1 · Entrada de mercancía**: montos en $ o Bs (se guardan en $) y cada línea se puede comprar por unidad o por paquete ("trae N unds"); al stock entran las unidades sueltas y se guarda el costo por unidad.
-   - Sincronización probada entre ordenador y móvil: funciona.
-9. **24 nov 2026 · v1.4.0 · carrito compartido en vivo**: el carrito de Vender se sincroniza al momento entre equipos (documento `shops/{uid}/docs/live~cart`, fuera de la cola `outbox`; gana el último cambio). Sirve para escanear con el móvil y cobrar en el ordenador. Solo funciona con internet; sin conexión cada equipo sigue con su carrito.
-
 ## Qué falta
 
 ### Puesta en marcha
 - [ ] Probar la importación con la lista real de productos del dueño.
+- [ ] Publicar la v1.4.2 y probar el carrito en vivo con Firebase real: quitar el wifi del móvil (debe salir "sin conexión") y volver a ponerlo (debe volver a "conectado").
 
 ### Pendiente con el dueño o el contable
 - [ ] Comisiones reales de Banesco (punto) y BDV (biopago), sacadas del estado de cuenta. Después, marcar `commissionsVerified`.

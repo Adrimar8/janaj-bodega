@@ -66,10 +66,14 @@ export async function renderSettings(main) {
   </div>`;
 
   drawSync(main);
-  // La versión es la del service worker activo (la caché se llama janaj-vX.Y.Z).
+  // Versión del código que está funcionando (se anotó al arrancar). Si ya se descargó otra, se avisa.
   if (window.caches) caches.keys().then(k => {
-    const v = k.filter(x => x.startsWith('janaj-v')).pop(), a = $('#appVer', main);
-    if (a) a.textContent = v ? v.replace('janaj-v', '') : 'sin instalar';
+    const a = $('#appVer', main); if (!a) return;
+    const all = k.filter(x => x.startsWith('janaj-v')).map(x => x.replace('janaj-v', ''));
+    const run = state.appVersion || all[all.length - 1];
+    const next = all.find(v => v !== run);
+    a.textContent = run || 'sin instalar';
+    if (next) a.insertAdjacentHTML('afterend', ` <span class="pill warn">versión ${esc(next)} descargada: se aplica al cerrar y volver a abrir la app</span>`);
   }).catch(() => {});
   const onSync = () => { if ($('#syncCard', main)) drawSync(main); else document.removeEventListener('sync-status', onSync); };
   document.addEventListener('sync-status', onSync);
@@ -122,6 +126,14 @@ export async function renderSettings(main) {
 }
 
 // ---------- Sincronización ----------
+function cartPill() {
+  const c = sync.cart;
+  if (c.status === 'error') return `<span class="pill bad">Error: ${esc(c.error || 'sin detalle')}</span>`;
+  if (!navigator.onLine || c.status === 'offline' || sync.status === 'offline') return '<span class="pill warn">sin conexión · cada equipo usa su propio carrito</span>';
+  if (c.status === 'ok') return '<span class="pill ok">conectado</span>';
+  return '<span class="pill warn">conectando…</span>';
+}
+
 function drawSync(main) {
   const el = $('#syncCard', main);
   const st = sync.status;
@@ -168,7 +180,7 @@ function drawSync(main) {
     <p class="small">Cuenta: <b>${esc(sync.user ? sync.user.email : '')}</b></p>
     <p class="small"><span class="pill ${st === 'ok' ? 'ok' : st === 'offline' ? 'warn' : 'bad'}">${label}</span>
       ${sync.lastSync ? `<span class="muted"> · última vez ${fmtDateTime(sync.lastSync)}</span>` : ''}</p>
-    <p class="small">Carrito en vivo: ${sync.cart.status === 'ok' ? '<span class="pill ok">conectado</span>' : sync.cart.status === 'error' ? `<span class="pill bad">Error: ${esc(sync.cart.error || '')}</span>` : '<span class="pill warn">conectando…</span>'}
+    <p class="small">Carrito en vivo: ${cartPill()}
       <span class="muted">${sync.cart.lastOut ? ` · enviado ${fmtDateTime(sync.cart.lastOut)}` : ''}${sync.cart.lastIn ? ` · recibido ${fmtDateTime(sync.cart.lastIn)}` : ''}</span></p>
     <div class="row gap"><button class="btn" id="sNow">${icon('refresh')} Sincronizar ahora</button><button class="btn ghost danger" id="sOut">Cerrar sesión en este equipo</button></div>`;
   $('#sNow', el).addEventListener('click', () => { push(); toast('Sincronizando…'); });

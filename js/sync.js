@@ -6,6 +6,7 @@ import { state, cacheProduct, uncacheProduct, mergeProduct, applySettings, loadA
 import { firebaseConfig } from './firebase-config.js';
 
 export const sync = { status: 'off', user: null, lastSync: null, pending: 0, error: null, cart: { status: 'off', error: null, lastIn: null, lastOut: null } };
+// sync.cart.status: off · connecting · ok (servidor conectado) · offline (sin servidor) · error
 let remote = null, unsub = null, pushing = false, pushAgain = false, timer = null;
 const emit = () => document.dispatchEvent(new CustomEvent('sync-status'));
 
@@ -46,7 +47,8 @@ export async function initSync() {
 
 // ---------- Carrito en vivo entre equipos ----------
 // El último cambio gana. Si llega una línea de un producto que aún no está aquí, se guarda y se aplica cuando llegue.
-let unsubCart = null, remoteCart = null, cartTimer = null;
+let unsubCart = null, remoteCart = null, cartTimer = null, cartRetry = null, lastCartAt = null;
+const cartIdle = () => ({ status: 'off', error: null, lastIn: null, lastOut: null });
 function applyCart() {
   if (!remoteCart) return;
   state.cart = (remoteCart.lines || []).filter(l => state.products.has(l.pid));
@@ -55,15 +57,27 @@ function applyCart() {
   document.dispatchEvent(new CustomEvent('remote-changes'));
 }
 function watchCart() {
-  if (unsubCart) unsubCart();
-  if (!remote.watchCart) return;
-  sync.cart.status = 'connecting';
-  unsubCart = remote.watchCart(c => {
-    sync.cart.status = 'ok'; sync.cart.error = null;
-    if (c && c.dev !== state.deviceId) { sync.cart.lastIn = Date.now(); remoteCart = c; applyCart(); }
+  if (unsubCart) { unsubCart(); unsubCart = null; }
+  clearTimeout(cartRetry);
+  if (!remote || !remote.watchCart || !sync.user) return;
+  sync.cart.status = 'connecting'; sync.cart.error = null; emit();
+  unsubCart = remote.watchCart((c, meta) => {
+    // offline: Firestore responde con su copia local, no con el servidor.
+    sync.cart.status = meta && meta.offline ? 'offline' : 'ok'; sync.cart.error = null;
+    // El mismo carrito puede llegar dos veces (de la caché y del servidor): se aplica una sola vez.
+    if (c && c.dev !== state.deviceId && c.at !== lastCartAt) {
+      lastCartAt = c.at; sync.cart.lastIn = Date.now(); remoteCart = c; applyCart();
+    }
     emit();
-  }, e => { sync.cart.status = 'error'; sync.cart.error = e.message; emit(); console.warn('Carrito en vivo:', e); });
+  }, e => {
+    // Tras un error Firestore cierra la escucha: se vuelve a abrir en 30 s o al volver internet.
+    unsubCart = null;
+    sync.cart.status = 'error'; sync.cart.error = e.message; emit(); console.warn('Carrito en vivo:', e);
+    cartRetry = setTimeout(watchCart, 30e3);
+  });
 }
+window.addEventListener('online', () => { if (sync.cart.status === 'error') watchCart(); emit(); });
+window.addEventListener('offline', emit);
 onCartSave(cart => {
   remoteCart = null;
   if (!remote || !remote.putCart || !sync.user) return;
@@ -71,7 +85,12 @@ onCartSave(cart => {
   cartTimer = setTimeout(() => {
     const lines = JSON.parse(JSON.stringify(state.cart));
     remote.putCart({ lines, dev: state.deviceId, at: Date.now() })
-      .then(() => { sync.cart.lastOut = Date.now(); sync.cart.error = null; emit(); })
+      .then(() => {
+        sync.cart.lastOut = Date.now(); sync.cart.error = null;
+        // El servidor confirmó el envío, así que hay conexión. Si la escucha se había caído, se reabre.
+        if (unsubCart) sync.cart.status = 'ok'; else watchCart();
+        emit();
+      })
       .catch(e => { sync.cart.status = 'error'; sync.cart.error = e.message; emit(); console.warn('Carrito en vivo:', e); });
   }, 250);
 });
@@ -234,6 +253,8 @@ async function replaceLocal() {
 export async function logout() {
   if (unsub) { unsub(); unsub = null; }
   if (unsubCart) { unsubCart(); unsubCart = null; }
+  clearTimeout(cartRetry); clearTimeout(cartTimer);
+  remoteCart = null; lastCartAt = null; sync.cart = cartIdle();
   clearInterval(timer);
   window.removeEventListener('online', push);
   try { await (await getRemote()).signOut(); } catch { /* sin conexión */ }

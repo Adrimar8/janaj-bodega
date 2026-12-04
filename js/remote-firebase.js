@@ -18,8 +18,9 @@ export async function createRemote(config) {
 
   return {
     putCart: c => fsM.setDoc(cartRef(), c),
-    watchCart: (onCart, onErr) => fsM.onSnapshot(cartRef(), d => {
-      if (!d.metadata.hasPendingWrites) onCart(d.exists() ? d.data() : null);
+    // includeMetadataChanges: avisa también cuando solo cambia la conexión (fromCache = sin servidor).
+    watchCart: (onCart, onErr) => fsM.onSnapshot(cartRef(), { includeMetadataChanges: true }, d => {
+      if (!d.metadata.hasPendingWrites) onCart(d.exists() ? d.data() : null, { offline: d.metadata.fromCache });
     }, onErr),
     currentUser: () => new Promise(res => { const off = authM.onAuthStateChanged(auth, u => { off(); res(toUser(u)); }); }),
     signUp: async (e, p) => toUser((await authM.createUserWithEmailAndPassword(auth, e, p)).user),
