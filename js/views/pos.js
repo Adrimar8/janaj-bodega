@@ -4,6 +4,7 @@ import * as db from '../db.js';
 import { $, esc, fmtBs, fmtUsd, fmtNum, fmtQty, numIn, parseNum, r2, r3, modal, toast, confirmDialog, dayKey, icon, shortId } from '../ui.js';
 import { setViewScanHandler, pushScanHandler, camSupported, scanWithCamera } from '../scanner.js';
 import { openProductForm } from './inventory.js';
+import { sync } from '../sync.js';
 
 let consulta = false;
 let root;
@@ -175,7 +176,9 @@ function renderCart() {
   const el = $('#cart', root);
   if (!el) return;
   $('#cartCount', root).textContent = T.lines.length ? `${T.lines.length} producto(s)` : '';
-  el.innerHTML = !T.lines.length
+  const miss = sync.cart.missing || [];
+  const warn = miss.length ? `<p class="banner">El otro equipo añadió ${miss.length === 1 ? 'un producto que no está' : `${miss.length} productos que no están`} en este equipo: <b>${miss.map(esc).join(', ')}</b>. Revisa que el inventario esté sincronizado.</p>` : '';
+  el.innerHTML = warn + (!T.lines.length
     ? '<p class="empty">El carrito está vacío.<br>Escanea un producto o búscalo por nombre.</p>'
     : T.lines.map(l => `<div class="line" data-id="${l.id}">
         <div class="line-main">
@@ -188,7 +191,7 @@ function renderCart() {
         </div>
         <div class="line-tot"><div><b>${fmtUsd(l.totalUsd)}</b></div><div class="muted small">${T.rate ? fmtBs(l.totalUsd * T.rate) : ''}</div></div>
         <button class="icon-btn" data-act="del" title="Quitar" aria-label="Quitar">${icon('x')}</button>
-      </div>`).join('');
+      </div>`).join(''));
   renderTotals(T);
 }
 

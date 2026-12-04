@@ -2,10 +2,11 @@
 // Cada equipo trabaja con sus datos locales; los cambios se suben cuando hay internet y los de los
 // otros equipos llegan en tiempo real.
 import * as db from './db.js';
-import { state, cacheProduct, uncacheProduct, mergeProduct, applySettings, loadAll, saveCart, onCartSave } from './store.js';
+import { state, cacheProduct, uncacheProduct, mergeProduct, applySettings, loadAll, saveCart, onCartSave, findByBarcode } from './store.js';
+import { norm } from './ui.js';
 import { firebaseConfig } from './firebase-config.js';
 
-export const sync = { status: 'off', user: null, lastSync: null, pending: 0, error: null, cart: { status: 'off', error: null, lastIn: null, lastOut: null } };
+export const sync = { status: 'off', user: null, lastSync: null, pending: 0, error: null, cart: { status: 'off', error: null, lastIn: null, lastOut: null, missing: [] } };
 // sync.cart.status: off · connecting · ok (servidor conectado) · offline (sin servidor) · error
 let remote = null, unsub = null, pushing = false, pushAgain = false, timer = null;
 const emit = () => document.dispatchEvent(new CustomEvent('sync-status'));
@@ -48,12 +49,34 @@ export async function initSync() {
 // ---------- Carrito en vivo entre equipos ----------
 // El último cambio gana. Si llega una línea de un producto que aún no está aquí, se guarda y se aplica cuando llegue.
 let unsubCart = null, remoteCart = null, cartTimer = null, cartRetry = null, lastCartAt = null;
-const cartIdle = () => ({ status: 'off', error: null, lastIn: null, lastOut: null });
+const cartIdle = () => ({ status: 'off', error: null, lastIn: null, lastOut: null, missing: [] });
+// Cada línea viaja con nombre y código del producto (ref): si aquí el producto tiene otro id
+// (p. ej. se creó por separado en cada equipo), se busca por código de barras y después por nombre.
+const cartRef = p => ({ name: p.name, barcode: p.barcode || null });
+const sameName = (a, b) => norm(a).replace(/\s+/g, ' ').trim() === norm(b).replace(/\s+/g, ' ').trim();
+function localPid(l) {
+  if (state.products.has(l.pid)) return l.pid;
+  const r = l.ref; if (!r) return null;
+  const byCode = r.barcode && findByBarcode(r.barcode);
+  if (byCode) return byCode.id;
+  for (const p of state.products.values()) if (r.name && sameName(p.name, r.name)) return p.id;
+  return null;
+}
 function applyCart() {
   if (!remoteCart) return;
-  state.cart = (remoteCart.lines || []).filter(l => state.products.has(l.pid));
-  if (state.cart.length === (remoteCart.lines || []).length) remoteCart = null;
+  const lines = remoteCart.lines || [], missing = [];
+  state.cart = [];
+  for (const l of lines) {
+    const pid = localPid(l);
+    if (pid == null) { missing.push(l.ref ? l.ref.name : 'producto desconocido'); continue; }
+    state.cart.push({ id: l.id, pid, qty: l.qty });
+  }
+  // Lo que falta se reintenta cuando lleguen productos nuevos (applyRemote vuelve a llamar aquí).
+  sync.cart.missing = missing;
+  if (!missing.length) remoteCart = null;
+  else console.warn('Carrito en vivo: productos que no están en este equipo:', missing);
   saveCart(true);
+  emit();
   document.dispatchEvent(new CustomEvent('remote-changes'));
 }
 function watchCart() {
@@ -79,11 +102,14 @@ function watchCart() {
 window.addEventListener('online', () => { if (sync.cart.status === 'error') watchCart(); emit(); });
 window.addEventListener('offline', emit);
 onCartSave(cart => {
-  remoteCart = null;
+  remoteCart = null; sync.cart.missing = [];
   if (!remote || !remote.putCart || !sync.user) return;
   clearTimeout(cartTimer);
   cartTimer = setTimeout(() => {
-    const lines = JSON.parse(JSON.stringify(state.cart));
+    const lines = state.cart.map(l => {
+      const p = state.products.get(l.pid);
+      return { id: l.id, pid: l.pid, qty: l.qty, ...(p ? { ref: cartRef(p) } : {}) };
+    });
     remote.putCart({ lines, dev: state.deviceId, at: Date.now() })
       .then(() => {
         sync.cart.lastOut = Date.now(); sync.cart.error = null;

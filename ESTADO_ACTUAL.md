@@ -1,17 +1,26 @@
 # JANAJ Bodega — Estado actual
 
-_Última actualización: 4 de diciembre de 2026 · versión `janaj-v1.4.3`_
+_Última actualización: 4 de diciembre de 2026 · versión `janaj-v1.4.4`_
 
 ## Historial
 
 _Lo más reciente arriba. Cada entrada: fecha · versión · título, y debajo lo que se hizo._
+
+### 4 dic 2026 · v1.4.4 · El carrito reconoce el producto aunque tenga otro id en cada equipo
+Diagnóstico con el dueño: ambos equipos en v1.4.3 y "Carrito en vivo: conectado". Al añadir un producto en el móvil, en el ordenador se activaba el buscador (la pantalla se redibujaba, así que el carrito sí llegaba) pero no aparecía nada.
+- Causa: el ordenador solo aceptaba líneas cuyo `pid` existiera en su inventario y descartaba el resto sin avisar. Si el producto se creó por separado en cada equipo, tiene un id distinto en cada uno.
+- Ahora cada línea del carrito viaja con el nombre y el código de barras del producto (`ref`). Si el id no existe en el equipo que la recibe, se busca por código de barras y después por nombre (sin distinguir mayúsculas, tildes ni espacios de más).
+- Si aun así no se encuentra, el carrito muestra un aviso con el nombre del producto que falta en lugar de no mostrar nada. Se reintenta solo cuando llegan productos nuevos por sincronización.
+- Probado en navegador con una nube simulada: producto con el mismo código y otro id → aparece; mismo nombre escrito distinto (`Café  Fama de América` / `cafe fama de america`) → aparece; producto que solo está en el móvil → aviso. El carrito de vuelta del ordenador al móvil también se reconoce.
+- Limitación: si el ordenador cambia el carrito mientras hay un producto que no reconoce, ese producto desaparece también del móvil (gana el último cambio).
+- Pendiente de fondo: si hay productos duplicados con ids distintos, el stock de cada equipo va por separado. Conviene revisar el inventario y dejar uno solo.
 
 ### 4 dic 2026 · v1.4.3 · El cobro ya no borra lo que llega del otro equipo
 Para usar el móvil como escáner mientras se cobra en el ordenador.
 - Antes, al confirmar una venta se vaciaba todo el carrito: si el móvil añadía algo durante el cobro (el siguiente cliente), se perdía sin aviso.
 - Ahora solo se quita lo vendido. Lo que llegó durante el cobro se queda (también las unidades de más de un producto que ya estaba) y el aviso dice cuántos productos quedan.
 - Probado en navegador (Chromium sin pantalla) con una nube simulada: el móvil sube el carrito y el ordenador lo muestra; y en un cobro con productos llegando a mitad, la venta registra solo lo del cliente y el resto se queda y se envía al móvil.
-- Problema abierto: el dueño añade un producto en el móvil y no aparece en el ordenador. Con la nube simulada funciona, así que el fallo está en Firebase real o en los equipos (por diagnosticar).
+- Problema abierto en ese momento: el dueño añadía un producto en el móvil y no aparecía en el ordenador (resuelto en v1.4.4).
 
 ### 4 dic 2026 · v1.4.2 · Correcciones del estado del carrito en vivo
 Revisión de la v1.4.1.
@@ -142,7 +151,8 @@ js/views/import.js     importar/exportar productos en CSV (Excel)
 
 ### Puesta en marcha
 - [ ] Probar la importación con la lista real de productos del dueño.
-- [ ] Carrito en vivo con Firebase real: lo añadido en el móvil no aparece en el ordenador. Revisar en ambos equipos Ajustes → versión, estado de sincronización y "Carrito en vivo".
+- [ ] Confirmar con el dueño que en v1.4.4 el producto añadido en el móvil aparece en el ordenador. Si sale el aviso de producto que no está en el equipo, revisar por qué el inventario no se sincroniza.
+- [ ] Revisar si hay productos duplicados entre equipos (mismo producto con distinto id) y dejar uno solo.
 - [ ] Después, probar sin conexión: quitar el wifi del móvil (debe salir "sin conexión") y volver a ponerlo (debe volver a "conectado").
 
 ### Pendiente con el dueño o el contable
