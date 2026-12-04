@@ -34,6 +34,11 @@ export async function createRemote(config) {
       }
       await b.commit();
     },
+    // Descarga puntual de los cambios posteriores a sinceSec (segundos). Para el botón "Sincronizar cambios".
+    pull: async sinceSec => {
+      const q = fsM.query(col(), fsM.where('t', '>', new fsM.Timestamp(Math.max(0, Math.floor(sinceSec)), 0)), fsM.orderBy('t'));
+      return (await fsM.getDocs(q)).docs.map(d => d.data()).filter(x => x.t);
+    },
     // Escucha en tiempo real los cambios posteriores al cursor (con 2 min de margen; aplicar dos veces no hace daño).
     subscribe: (cursor, onDocs, onErr) => {
       const q = cursor

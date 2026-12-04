@@ -3,7 +3,7 @@ import { state, RATES, saveSettings, loadAll } from '../store.js';
 import * as db from '../db.js';
 import { $, esc, numIn, parseNum, toast, confirmDialog, dayKey, downloadFile, icon, fmtDateTime } from '../ui.js';
 import { setViewScanHandler } from '../scanner.js';
-import { sync, login, activate, logout, push, friendlyError } from '../sync.js';
+import { sync, login, activate, logout, friendlyError, resync, RESYNC_DAYS } from '../sync.js';
 
 export async function renderSettings(main) {
   setViewScanHandler(null);
@@ -182,8 +182,17 @@ function drawSync(main) {
       ${sync.lastSync ? `<span class="muted"> · última vez ${fmtDateTime(sync.lastSync)}</span>` : ''}</p>
     <p class="small">Carrito en vivo: ${cartPill()}
       <span class="muted">${sync.cart.lastOut ? ` · enviado ${fmtDateTime(sync.cart.lastOut)}` : ''}${sync.cart.lastIn ? ` · recibido ${fmtDateTime(sync.cart.lastIn)}` : ''}</span></p>
-    <div class="row gap"><button class="btn" id="sNow">${icon('refresh')} Sincronizar ahora</button><button class="btn ghost danger" id="sOut">Cerrar sesión en este equipo</button></div>`;
-  $('#sNow', el).addEventListener('click', () => { push(); toast('Sincronizando…'); });
+    <p class="muted small">Si algo no aparece en este equipo, pulsa <b>Sincronizar cambios</b>: sube lo pendiente y vuelve a revisar los cambios de los últimos ${RESYNC_DAYS} días.</p>
+    <div class="row gap"><button class="btn" id="sNow">${icon('refresh')} Sincronizar cambios</button><button class="btn ghost danger" id="sOut">Cerrar sesión en este equipo</button></div>`;
+  $('#sNow', el).addEventListener('click', async e => {
+    const b = e.currentTarget; b.disabled = true;
+    toast('Revisando cambios…');
+    try {
+      const n = await resync();
+      toast(`Sincronizado ✓ · revisados ${n} cambio(s) de los últimos ${RESYNC_DAYS} días`, 'ok', 4000);
+    } catch (err) { toast(friendlyError(err), 'bad', 5000); }
+    if (b.isConnected) b.disabled = false;
+  });
   $('#sOut', el).addEventListener('click', async () => {
     const warn = sync.pending ? `<br><br><b>Hay ${sync.pending} cambio(s) sin subir que no llegarán al otro equipo.</b>` : '';
     if (!(await confirmDialog('Este equipo dejará de sincronizarse. Los datos se quedan aquí.' + warn, { ok: 'Cerrar sesión', danger: !!warn }))) return;

@@ -150,6 +150,21 @@ function schedulePush() {
   schedulePush.t = setTimeout(push, 1200);
 }
 
+// Botón "Sincronizar cambios": sube lo pendiente, vuelve a descargar los cambios de los últimos
+// días por si alguno no llegó en tiempo real y reabre las escuchas. Lo que ya está al día no cambia.
+export const RESYNC_DAYS = 7;
+export async function resync(days = RESYNC_DAYS) {
+  if (!remote || !sync.user) throw new Error('La sincronización no está activa en este equipo.');
+  if (!navigator.onLine) throw new Error('Sin internet. Los cambios se sincronizarán cuando vuelva la conexión.');
+  await push();
+  if (sync.status === 'error') throw new Error(sync.error || 'No se pudieron subir los cambios.');
+  const docs = await remote.pull(Date.now() / 1000 - days * 86400);
+  await applyRemote(docs.filter(d => d.dev !== state.deviceId));
+  sync.lastSync = Date.now(); sync.status = 'ok'; sync.error = null;
+  start();
+  return docs.length;
+}
+
 export async function push() {
   if (!remote || !sync.user || !navigator.onLine) return;
   if (pushing) { pushAgain = true; return; }

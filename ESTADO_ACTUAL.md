@@ -1,10 +1,18 @@
 # JANAJ Bodega — Estado actual
 
-_Última actualización: 4 de diciembre de 2026 · versión `janaj-v1.4.4`_
+_Última actualización: 4 de diciembre de 2026 · versión `janaj-v1.4.5`_
 
 ## Historial
 
 _Lo más reciente arriba. Cada entrada: fecha · versión · título, y debajo lo que se hizo._
+
+### 4 dic 2026 · v1.4.5 · Botón "Sincronizar cambios" de resguardo
+- Confirmado con el dueño en v1.4.4: un producto nuevo creado en el móvil aparece en el ordenador y el carrito en vivo funciona.
+- Comprobado antes en navegador, con una nube simulada compartida entre dos equipos: producto, cliente, fiado y tasa de cobro llegan al otro equipo. La sincronización completa ya existía; el problema anterior era un producto creado por separado en cada equipo.
+- Ajustes → Sincronización: el botón "Sincronizar ahora" (solo subía lo pendiente) pasa a ser **"Sincronizar cambios"**. Sube lo pendiente, vuelve a descargar los cambios de los últimos 7 días (`RESYNC_DAYS` en `js/sync.js`), aplica los que falten (lo que ya está al día no cambia) y reabre las escuchas de datos y carrito. Al terminar dice cuántos cambios revisó.
+- Nuevo `pull(desde)` en `js/remote-firebase.js`: consulta puntual de los documentos con `t` posterior a esa fecha.
+- Se limita a 7 días para no gastar las lecturas gratis de Firebase (50.000 al día): cada cambio revisado es una lectura.
+- Probado en navegador: con el ordenador sin recibir en tiempo real, el móvil crea un cliente; al pulsar el botón en el ordenador, el cliente aparece.
 
 ### 4 dic 2026 · v1.4.4 · El carrito reconoce el producto aunque tenga otro id en cada equipo
 Diagnóstico con el dueño: ambos equipos en v1.4.3 y "Carrito en vivo: conectado". Al añadir un producto en el móvil, en el ordenador se activaba el buscador (la pantalla se redibujaba, así que el carrito sí llegaba) pero no aparecía nada.
@@ -129,6 +137,8 @@ App de punto de venta e inventario para la bodega JANAJ (Venezuela). Es una web 
 - Conflictos: gana el último cambio. El **stock** no se pisa: cada equipo lleva su contador de movimientos y el stock es "último conteo + movimientos de todos los equipos desde ese conteo".
 - Datos en `shops/{uid}/docs/{tabla~id}`. El carrito en vivo está en `live~cart` (sin campo `t`, así no entra en la descarga de cambios). Hay una cuenta por bodega y se usa la misma en todos los equipos.
 - Primer equipo: Ajustes → "Crear cuenta de la bodega" (sube sus datos). Los demás: "Entrar" (descargan los datos).
+- Se sincroniza: productos, ventas, compras, clientes, fiado, cierres, ajustes (incluida la tasa de cobro) y fondos de caja. No se sincroniza: los valores de las tasas (cada equipo los descarga) ni lo propio de cada equipo (`deviceId`, cursor, última copia).
+- Resguardo: Ajustes → "Sincronizar cambios" vuelve a revisar los cambios de los últimos 7 días.
 
 ### Estructura de archivos
 ```
@@ -151,7 +161,6 @@ js/views/import.js     importar/exportar productos en CSV (Excel)
 
 ### Puesta en marcha
 - [ ] Probar la importación con la lista real de productos del dueño.
-- [ ] Confirmar con el dueño que en v1.4.4 el producto añadido en el móvil aparece en el ordenador. Si sale el aviso de producto que no está en el equipo, revisar por qué el inventario no se sincroniza.
 - [ ] Revisar si hay productos duplicados entre equipos (mismo producto con distinto id) y dejar uno solo.
 - [ ] Después, probar sin conexión: quitar el wifi del móvil (debe salir "sin conexión") y volver a ponerlo (debe volver a "conectado").
 
