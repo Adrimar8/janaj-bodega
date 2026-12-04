@@ -402,10 +402,15 @@ async function openCheckout() {
         if (fiadoUsd > 0) await db.P(t.objectStore('ledger').add({ customerId, ts: now, day: sale.day, type: 'cargo', usd: fiadoUsd, saleId: id, note: 'Venta #' + shortId(id) }));
       });
       updated.forEach(cacheProduct);
-      state.cart = []; saveCart();
+      // Solo se quita lo vendido. Lo que llegó del otro equipo mientras se cobraba (el siguiente cliente) se queda.
+      const sold = new Map(T.lines.map(l => [l.id, l.qty]));
+      state.cart = state.cart
+        .map(l => sold.has(l.id) ? { ...l, qty: r3(l.qty - sold.get(l.id)) } : l)
+        .filter(l => l.qty > 0.0005);
+      saveCart();
       m.close();
       renderCart();
-      toast('Venta registrada ✓');
+      toast(state.cart.length ? `Venta registrada ✓ · quedan ${state.cart.length} producto(s) del siguiente cliente` : 'Venta registrada ✓', 'ok', state.cart.length ? 4000 : undefined);
       const low = updated.filter(isLow);
       if (low.length) setTimeout(() => toast('Stock bajo: ' + low.map(p => p.name).slice(0, 3).join(', ') + (low.length > 3 ? '…' : ''), 'warn', 4000), 600);
     } catch (e) {

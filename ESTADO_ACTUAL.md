@@ -1,10 +1,17 @@
 # JANAJ Bodega — Estado actual
 
-_Última actualización: 4 de diciembre de 2026 · versión `janaj-v1.4.2`_
+_Última actualización: 4 de diciembre de 2026 · versión `janaj-v1.4.3`_
 
 ## Historial
 
 _Lo más reciente arriba. Cada entrada: fecha · versión · título, y debajo lo que se hizo._
+
+### 4 dic 2026 · v1.4.3 · El cobro ya no borra lo que llega del otro equipo
+Para usar el móvil como escáner mientras se cobra en el ordenador.
+- Antes, al confirmar una venta se vaciaba todo el carrito: si el móvil añadía algo durante el cobro (el siguiente cliente), se perdía sin aviso.
+- Ahora solo se quita lo vendido. Lo que llegó durante el cobro se queda (también las unidades de más de un producto que ya estaba) y el aviso dice cuántos productos quedan.
+- Probado en navegador (Chromium sin pantalla) con una nube simulada: el móvil sube el carrito y el ordenador lo muestra; y en un cobro con productos llegando a mitad, la venta registra solo lo del cliente y el resto se queda y se envía al móvil.
+- Problema abierto: el dueño añade un producto en el móvil y no aparece en el ordenador. Con la nube simulada funciona, así que el fallo está en Firebase real o en los equipos (por diagnosticar).
 
 ### 4 dic 2026 · v1.4.2 · Correcciones del estado del carrito en vivo
 Revisión de la v1.4.1.
@@ -135,7 +142,8 @@ js/views/import.js     importar/exportar productos en CSV (Excel)
 
 ### Puesta en marcha
 - [ ] Probar la importación con la lista real de productos del dueño.
-- [ ] Publicar la v1.4.2 y probar el carrito en vivo con Firebase real: quitar el wifi del móvil (debe salir "sin conexión") y volver a ponerlo (debe volver a "conectado").
+- [ ] Carrito en vivo con Firebase real: lo añadido en el móvil no aparece en el ordenador. Revisar en ambos equipos Ajustes → versión, estado de sincronización y "Carrito en vivo".
+- [ ] Después, probar sin conexión: quitar el wifi del móvil (debe salir "sin conexión") y volver a ponerlo (debe volver a "conectado").
 
 ### Pendiente con el dueño o el contable
 - [ ] Comisiones reales de Banesco (punto) y BDV (biopago), sacadas del estado de cuenta. Después, marcar `commissionsVerified`.
